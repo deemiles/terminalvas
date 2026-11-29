@@ -3,6 +3,7 @@
   "productName": "Terminalvas",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Infinite canvas of real terminals for running coding agents side by side",
   "main": "./out/main/index.js",
   "scripts": {

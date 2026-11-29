@@ -1,5 +1,7 @@
 # Terminalvas
 
+**[Website](https://deemiles.github.io/terminalvas/) · [Download for Mac](https://github.com/deemiles/terminalvas/releases/latest)**
+
 An infinite canvas of real terminals for running coding agents side by side — Claude Code, Codex,
 Gemini CLI or a plain shell, each in its own node. A clean-room take on the idea behind
 [Symvibe](https://symvibe.com), built from its public feature list.
@@ -18,14 +20,22 @@ back after the restart.
 
 ### For someone else's Mac
 
+Download the latest notarized disk image from [Releases](https://github.com/deemiles/terminalvas/releases/latest),
+or build one:
+
 ```sh
-npm run share      # dist/Terminalvas-<build>-<arch>.dmg: the app, a link to Applications, a note on opening it
+npm run share      # dist/Terminalvas-<version>-<arch>.dmg, signed with Developer ID and notarized by Apple
 ```
 
-Send them the disk image. The app is signed ad hoc, not by an Apple developer, so the first launch needs
-**Open Anyway** in System Settings → Privacy & Security, or `xattr -dr com.apple.quarantine
-/Applications/Terminalvas.app` (the note in the image says so, in Russian). It runs the code in its
-bundle; to update them, send a newer image. It's built for the Mac's own architecture (Apple Silicon here).
+Notarization needs a `notarytool` keychain profile named `terminalvas` (`xcrun notarytool store-credentials terminalvas
+--apple-id <id> --team-id 7UXYZ6MY8P`); `npm run share -- --no-notarize` skips it. The app runs the code in its
+bundle; to update it, install a newer image. It's built for the Mac's own architecture (Apple Silicon here).
+
+### Releasing
+
+Bump `version` in `package.json`, run `npm run share`, tag `vX.Y.Z`, and attach the image to a GitHub release both
+as `Terminalvas-X.Y.Z-arm64.dmg` and as `Terminalvas-arm64.dmg` (the landing page links to
+`releases/latest/download/Terminalvas-arm64.dmg`). The landing page lives in `docs/` and is served by GitHub Pages.
 
 ## Develop
 
@@ -168,4 +178,5 @@ src/renderer/   React UI
 - [ ] Multi-select, snapping guides, undo
 - [ ] Groups as teams: launch a group's agents together, broadcast a prompt to every member
 - [x] Installable app that updates itself from the source checkout (`npm run app`)
-- [ ] Developer ID signing, notarization and an update feed, to install on other machines
+- [x] Developer ID signing and notarization, to install on other machines
+- [ ] Update feed for installs from a disk image
