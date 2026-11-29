@@ -238,13 +238,13 @@ function createWindow(): void {
 }
 
 let updateReady = false
-const sourceCheckout = existsSync(join(__SOURCE_DIR__, 'package.json'))
-
-// An app built from a checkout here updates from it; one installed from a release image updates from
-// GitHub. Not while macOS runs it translocated (straight from Downloads): it can't be replaced there.
-// TERMINALVAS_RELEASE_UPDATES=1 turns them on anyway, to try them on the machine with the checkout.
+// An app from `npm run app` updates from the checkout it was built from; one from a release image
+// (`npm run share`) updates from GitHub, even on the Mac that built it. Not while macOS runs it
+// translocated (straight from Downloads): it can't be replaced there. TERMINALVAS_RELEASE_UPDATES=1
+// turns them on under tests.
+const sourceCheckout = !__RELEASE__ && existsSync(join(__SOURCE_DIR__, 'package.json'))
 const releases =
-  builds && ((!sourceCheckout && !underTest) || process.env.TERMINALVAS_RELEASE_UPDATES === '1') && !app.getPath('exe').includes('/AppTranslocation/')
+  builds && ((__RELEASE__ && !underTest) || process.env.TERMINALVAS_RELEASE_UPDATES === '1') && !app.getPath('exe').includes('/AppTranslocation/')
     ? new ReleaseUpdater(join(buildsDir, 'shell'), () => {
         updateReady = true
         refreshMenu()

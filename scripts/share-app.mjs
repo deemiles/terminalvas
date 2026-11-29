@@ -65,7 +65,7 @@ const id = newBuildId()
 console.log('\n▸ Type-checking')
 run(bin('tsc'), ['--noEmit', '-p', 'tsconfig.json'])
 console.log(`\n▸ Building ${id}`)
-run(bin('electron-vite'), ['build'], { TERMINALVAS_BUILD_ID: id })
+run(bin('electron-vite'), ['build'], { TERMINALVAS_BUILD_ID: id, TERMINALVAS_RELEASE: '1' })
 
 console.log(`\n▸ Packaging ${NAME}.app`)
 rmSync(OUT, { recursive: true, force: true })

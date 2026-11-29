@@ -10,7 +10,8 @@ export default defineConfig({
     // `npm run app` stamps each build so the installed app can tell a newer one from itself.
     define: {
       __BUILD_ID__: JSON.stringify(process.env.TERMINALVAS_BUILD_ID ?? 'dev'),
-      __SOURCE_DIR__: JSON.stringify(__dirname)
+      __SOURCE_DIR__: JSON.stringify(__dirname),
+      __RELEASE__: JSON.stringify(process.env.TERMINALVAS_RELEASE === '1')
     },
     build: {
       rolldownOptions: {
