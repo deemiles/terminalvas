@@ -1,10 +1,11 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell } from 'electron'
-import type { BoardState, CrewLaunch, MenuCommand, NotchAnswer, NotchItem, NotifyRequest, PtyAttachOptions, UpdateStatus } from '@shared/types'
+import type { BoardState, CrewLaunch, GitAction, MenuCommand, NotchAnswer, NotchItem, NotifyRequest, OnboardingState, PtyAttachOptions, UpdateStatus } from '@shared/types'
 import { PtyManager } from './pty'
-import { HookServer, installClaudeHooks } from './claude-hooks'
+import { claudeHooksInstalled, HookServer, installClaudeHooks, uninstallClaudeHooks } from './claude-hooks'
 import { claudeDigests, claudeLastReply, rememberTranscript } from './claude-logs'
 import { cancelPlan, launchCommand, planTask } from './crew'
 import { openFirstFile } from './open-file'
@@ -13,9 +14,14 @@ import { BoardStore } from './board-store'
 import { Builds } from './builds'
 import { buildMenu } from './menu'
 import { NotchWindow } from './notch'
+import { ReleaseUpdater } from './release-updates'
+import { gitAction, gitStatus } from './git'
 
 // Resolved before the overrides below: installed builds live with the app's own data (see boot.ts).
-const builds = app.isPackaged ? new Builds(join(app.getPath('userData'), 'builds'), __BUILD_ID__) : null
+const buildsDir = join(app.getPath('userData'), 'builds')
+const builds = app.isPackaged ? new Builds(buildsDir, __BUILD_ID__) : null
+// Tests run on a scratch board and must neither update the app nor wait on the welcome.
+const underTest = !!process.env.TERMINALVAS_USER_DATA
 
 // Lets tests and parallel dev instances keep their own board.
 if (process.env.TERMINALVAS_USER_DATA) app.setPath('userData', process.env.TERMINALVAS_USER_DATA)
@@ -142,11 +148,19 @@ function animateDock(frames: string[], frameMs: number): void {
 // ---------- notch island ----------
 
 const prefsFile = join(app.getPath('userData'), 'prefs.json')
-const prefs: { notch: boolean } = { notch: true }
+// claude: whether the user let Terminalvas add its hooks to Claude Code's settings; unset until asked.
+const prefs: { notch: boolean; claude?: 'connected' | 'skipped' } = { notch: true }
 try {
   Object.assign(prefs, JSON.parse(readFileSync(prefsFile, 'utf8')))
 } catch {
   // Defaults.
+}
+const savePrefs = (): void => writeFileSync(prefsFile, JSON.stringify(prefs))
+
+// Boards from before the welcome existed already had the hooks added: they count as connected.
+if (!prefs.claude && (underTest || claudeHooksInstalled() || existsSync(join(app.getPath('userData'), 'board.json')))) {
+  prefs.claude = 'connected'
+  savePrefs()
 }
 
 // What the board last published, for a notch window that opens (or reopens) later.
@@ -159,7 +173,7 @@ const notch = new NotchWindow(join(__dirname, '../preload/index.js'), () => [
 
 function setNotch(on: boolean): void {
   prefs.notch = on
-  writeFileSync(prefsFile, JSON.stringify(prefs))
+  savePrefs()
   if (on) notch.show()
   else notch.hide()
   refreshMenu()
@@ -224,16 +238,81 @@ function createWindow(): void {
 }
 
 let updateReady = false
+const sourceCheckout = existsSync(join(__SOURCE_DIR__, 'package.json'))
+
+// An app built from a checkout here updates from it; one installed from a release image updates from
+// GitHub. Not while macOS runs it translocated (straight from Downloads): it can't be replaced there.
+// TERMINALVAS_RELEASE_UPDATES=1 turns them on anyway, to try them on the machine with the checkout.
+const releases =
+  builds && ((!sourceCheckout && !underTest) || process.env.TERMINALVAS_RELEASE_UPDATES === '1') && !app.getPath('exe').includes('/AppTranslocation/')
+    ? new ReleaseUpdater(join(buildsDir, 'shell'), () => {
+        updateReady = true
+        refreshMenu()
+        send('update:status', updateStatus())
+      })
+    : null
 
 function updateStatus(): UpdateStatus {
-  const canRebuild = !!builds && existsSync(join(__SOURCE_DIR__, 'package.json'))
-  return { ready: updateReady, sourceDir: canRebuild ? __SOURCE_DIR__ : null }
+  return { ready: updateReady, sourceDir: builds && sourceCheckout ? __SOURCE_DIR__ : null, version: releases?.staged ?? undefined }
+}
+
+async function checkForUpdates(): Promise<void> {
+  if (!releases || !win) return
+  const result = await releases.check()
+  if (!win) return
+  if (result.kind === 'latest') {
+    await dialog.showMessageBox(win, { type: 'info', message: 'Terminalvas is up to date', detail: `Version ${result.version} is the newest.` })
+  } else if (result.kind === 'error') {
+    await dialog.showMessageBox(win, { type: 'warning', message: 'Could not check for updates', detail: result.message })
+  } else {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Restart Now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Terminalvas ${result.version} is ready`,
+      detail: 'Restart to switch to it. The board, groups and terminals come back after the restart.'
+    })
+    if (response === 0) void restartToUpdate()
+  }
+}
+
+function setClaudeConnected(on: boolean): void {
+  prefs.claude = on ? 'connected' : 'skipped'
+  savePrefs()
+  try {
+    if (on) installClaudeHooks()
+    else uninstallClaudeHooks()
+  } catch (err) {
+    console.error('Could not change Claude Code hooks:', err)
+  }
+  refreshMenu()
+}
+
+/** Where a login shell finds `claude`, checking the usual install places first. */
+function findClaude(): Promise<string | null> {
+  const home = homedir()
+  const known = [join(home, '.claude/local/claude'), join(home, '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude']
+  const found = known.find((p) => existsSync(p))
+  if (found) return Promise.resolve(found)
+  return new Promise((resolve) => {
+    execFile(process.env.SHELL || '/bin/zsh', ['-ilc', 'command -v claude'], { timeout: 8000 }, (_err, stdout) => {
+      resolve(stdout.split('\n').reverse().find((l) => l.trim().startsWith('/'))?.trim() ?? null)
+    })
+  })
+}
+
+async function onboardingState(): Promise<OnboardingState> {
+  return { needed: !prefs.claude, connected: prefs.claude === 'connected', claudePath: await findClaude() }
 }
 
 function refreshMenu(): void {
-  const update = builds ? { ...updateStatus(), restart: () => void restartToUpdate() } : undefined
+  const update = builds
+    ? { ...updateStatus(), restart: () => void restartToUpdate(), check: releases ? () => void checkForUpdates() : undefined }
+    : undefined
   const notchMenu = { on: prefs.notch, toggle: () => setNotch(!prefs.notch) }
-  Menu.setApplicationMenu(buildMenu((cmd: MenuCommand) => send('menu', cmd), update, notchMenu))
+  const claudeMenu = { on: prefs.claude === 'connected', toggle: () => setClaudeConnected(prefs.claude !== 'connected'), welcome: () => send('onboarding:show', null) }
+  Menu.setApplicationMenu(buildMenu((cmd: MenuCommand) => send('menu', cmd), update, notchMenu, claudeMenu))
 }
 
 async function restartToUpdate(): Promise<void> {
@@ -327,6 +406,13 @@ ipcMain.on('shell:open-external', (_e, url: string) => {
   if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
 })
 ipcMain.handle('update:status', () => updateStatus())
+ipcMain.handle('onboarding:get', () => onboardingState())
+ipcMain.handle('onboarding:answer', (_e, connect: boolean) => {
+  setClaudeConnected(connect)
+  return onboardingState()
+})
+ipcMain.handle('git:status', (_e, dir: string) => gitStatus(dir))
+ipcMain.handle('git:run', (_e, dir: string, action: GitAction) => gitAction(dir, action))
 ipcMain.on('update:restart', () => void restartToUpdate())
 
 app.on('second-instance', () => {
@@ -337,10 +423,13 @@ app.on('second-instance', () => {
 
 app.whenReady().then(async () => {
   app.setAboutPanelOptions({ version: __BUILD_ID__ })
-  try {
-    installClaudeHooks()
-  } catch (err) {
-    console.error('Could not add Claude Code hooks:', err)
+  // Only once the user agreed on the welcome; refreshed each launch so newer hook versions replace older ones.
+  if (prefs.claude === 'connected') {
+    try {
+      installClaudeHooks()
+    } catch (err) {
+      console.error('Could not add Claude Code hooks:', err)
+    }
   }
   // Terminals get the hook URL when they spawn, so the server has to be up first.
   await hooks.start()
@@ -355,6 +444,7 @@ app.whenReady().then(async () => {
       send('update:status', updateStatus())
     })
   }
+  releases?.start()
   refreshMenu()
   createWindow()
   if (prefs.notch) notch.show()
@@ -381,7 +471,9 @@ app.on('will-quit', (e) => {
     setAwake(false)
     void ptys.killAllAndWait(SHELL_EXIT_WAIT_MS).then(() => {
       shellsStopped = true
-      app.quit()
+      // On the next tick: with no shells to wait for this runs while the first quit is still unwinding,
+      // and Electron drops a quit asked for then, leaving the app running with no windows.
+      setTimeout(() => app.quit(), 0)
     })
     return
   }

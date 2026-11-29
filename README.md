@@ -83,6 +83,9 @@ Tools if `node-pty` has no prebuild for your platform.
 | Voice | Speech button in the island: Milena says aloud when Claude finishes or needs you in a terminal you are not looking at (with the chime); turning it on says "Голос включён" |
 | Dock icon | Shows the whole board's mood: Claude working, waiting for you (!), done (✓) or asleep |
 | Unseen results | A terminal where Claude finished while you looked elsewhere glows green with *New result* (also counted on its workspace tab and the island) until you click it, go to it, or type the next prompt; kept across relaunches |
+| Git | A group with a folder shows its repository on the header: branch, changed files, ↑ahead ↓behind. Click it for the changed files, **Commit** (stages everything), **Push** (publishes a new branch to origin) and **Pull** (fast-forward only) |
+| Updates | An app installed from a release checks GitHub every few hours (and on **Terminalvas → Check for Updates…**), downloads the new notarized image, checks it is signed with our Developer ID and offers **Restart to update** |
+| Claude Code integration | Asked on first launch; **Terminalvas → Claude Code Integration** adds or removes the hooks, **Welcome…** shows the first-run screen again |
 | All terminals | Button at the top right: every terminal on every workspace with its status, groups fold like an accordion; click a terminal (or a group's target) to fly to it |
 
 Scrolling over the focused terminal scrolls its history; over anything else it pans the board.
@@ -123,7 +126,7 @@ src/renderer/   React UI
   the app quit runs `claude --resume <its session>` straight away (each board save records which
   terminals run Claude). Other agent nodes come back as a shell with a *Resume* button that runs the
   CLI's own resume (`claude --resume <id>` when the session is known, `codex resume --last`).
-- **Agent status from hooks.** Terminalvas adds `SessionStart`, `UserPromptSubmit`, `PostToolUse`,
+- **Agent status from hooks.** Once the user agrees on the welcome screen, Terminalvas adds `SessionStart`, `UserPromptSubmit`, `PostToolUse`,
   `Notification`, `Stop` and `SessionEnd` hooks to Claude Code's user settings (a backup of the file is
   kept next to it as `settings.json.terminalvas-backup`). Each hook posts to a local server through
   `$TERMINALVAS_HOOK_URL`, which only Terminalvas terminals have, so outside them it does nothing. Without
@@ -167,9 +170,9 @@ src/renderer/   React UI
 - [x] Agent status from CLI hooks (Claude Code `Notification`/`Stop` hooks) instead of output heuristics
 - [x] Mission map: sidebar listing every console with working / resting / needs-you
 - [ ] Composer: launch N agents in a repo at once, laid out as a team with roles
-- [ ] Web tile: live localhost preview node (`<webview>`) with DevTools
+- [x] Web tile: live localhost preview node
 - [ ] Kanban, checklist and text nodes; images with ink markup
-- [ ] Git card and GitHub panel (branch, commit, push, pull)
+- [x] Git card on group headers (branch, changes, commit, push, pull)
 - [ ] Loops: re-prompt a console on a schedule, on idle, or on matching output, until a goal is met
 - [ ] Handoffs: summarize a session and brief a new agent
 - [x] Subscription limits (5-hour window, week) in the top bar
@@ -179,4 +182,4 @@ src/renderer/   React UI
 - [ ] Groups as teams: launch a group's agents together, broadcast a prompt to every member
 - [x] Installable app that updates itself from the source checkout (`npm run app`)
 - [x] Developer ID signing and notarization, to install on other machines
-- [ ] Update feed for installs from a disk image
+- [x] Updates from GitHub releases for installs from a disk image

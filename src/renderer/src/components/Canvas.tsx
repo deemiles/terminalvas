@@ -28,6 +28,8 @@ export function Canvas({ ws, active }: { ws: Workspace; active: boolean }) {
     const onWheel = (e: WheelEvent): void => {
       const vp = currentViewport()
       const target = e.target as HTMLElement
+      // Popovers on the board scroll themselves.
+      if (target.closest('.git-panel')) return
       const nodeEl = target.closest<HTMLElement>('[data-node-id]')
       const pinch = e.ctrlKey || e.metaKey
       const ownsWheel =

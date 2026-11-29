@@ -40,6 +40,15 @@ const api: TerminalvasApi = {
     restart: () => ipcRenderer.send('update:restart'),
     onStatus: (cb) => subscribe<UpdateStatus>('update:status', cb)
   },
+  onboarding: {
+    get: () => ipcRenderer.invoke('onboarding:get'),
+    answer: (connect) => ipcRenderer.invoke('onboarding:answer', connect),
+    onShow: (cb) => subscribe<void>('onboarding:show', cb)
+  },
+  git: {
+    status: (dir) => ipcRenderer.invoke('git:status', dir),
+    run: (dir, action) => ipcRenderer.invoke('git:run', dir, action)
+  },
   claude: {
     onEvent: (cb) => subscribe<AgentEvent>('claude:event', cb),
     digests: (sessionIds) => ipcRenderer.invoke('claude:digests', sessionIds),

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const BUILD_ID = /^\d{8}-\d{6}$/
@@ -7,9 +7,10 @@ const BUILD_ID = /^\d{8}-\d{6}$/
 // Waits for the app to exit, moves the new bundle into place (putting the old one back if that
 // fails) and optionally opens it. Args: pid, installed bundle, staged bundle, reopen (1/0).
 const SWAP_SCRIPT = `
+echo "$(date): waiting for $1 to swap in $3"
 while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
-rm -rf "$2.old" && mv "$2" "$2.old" || exit 1
-if mv "$3" "$2"; then rm -rf "$2.old"; else mv "$2.old" "$2"; fi
+rm -rf "$2.old" && mv "$2" "$2.old" || { echo "could not move $2 aside"; exit 1; }
+if mv "$3" "$2"; then rm -rf "$2.old"; echo swapped; else mv "$2.old" "$2"; echo "could not move the new bundle in"; fi
 [ "$4" = 1 ] && /usr/bin/open "$2"
 `
 
@@ -48,7 +49,9 @@ export class Builds {
     const staged = this.stagedApp()
     if (!staged || !installed.endsWith('.app')) return
     const args = ['-c', SWAP_SCRIPT, 'swap', String(process.pid), installed, staged, reopen ? '1' : '0']
-    spawn('/bin/sh', args, { detached: true, stdio: 'ignore' }).unref()
+    // What happened goes to swap.log: the swap runs after the app is gone, with nobody to tell.
+    const log = openSync(join(this.dir, 'swap.log'), 'a')
+    spawn('/bin/sh', args, { detached: true, stdio: ['ignore', log, log] }).unref()
   }
 
   /** The running build got the board on screen, so boot.ts may keep launching it. */

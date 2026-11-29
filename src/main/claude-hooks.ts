@@ -188,3 +188,50 @@ export class HookServer {
     return { [URL_VAR]: `http://127.0.0.1:${this.port}/hook?t=${this.token}&node=${encodeURIComponent(nodeId)}` }
   }
 }
+
+function readSettings(file: string): Record<string, unknown> | null {
+  if (!existsSync(file)) return {}
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** Whether Claude Code's user settings carry any of Terminalvas's hooks. */
+export function claudeHooksInstalled(): boolean {
+  const settings = readSettings(join(CLAUDE_DIR, 'settings.json'))
+  const hooks = (settings?.hooks ?? {}) as Record<string, HookGroup[]>
+  return Object.values(hooks).some((groups) => Array.isArray(groups) && groups.some((g) => (g.hooks ?? []).some(isOurs)))
+}
+
+/** Takes Terminalvas's hooks and status line tap back out, leaving the rest of the file as it is. */
+export function uninstallClaudeHooks(): void {
+  const file = join(CLAUDE_DIR, 'settings.json')
+  const settings = readSettings(file)
+  if (!settings || !existsSync(file)) return
+  let changed = false
+  const hooks = (settings.hooks ?? {}) as Record<string, HookGroup[]>
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) continue
+    const kept = groups
+      .map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => !isOurs(h)) }))
+      .filter((g) => g.hooks.length > 0)
+    if (kept.length === groups.length && kept.every((g, i) => g.hooks.length === (groups[i].hooks ?? []).length)) continue
+    changed = true
+    if (kept.length > 0) hooks[event] = kept
+    else delete hooks[event]
+  }
+  if (Object.keys(hooks).length > 0) settings.hooks = hooks
+  else delete settings.hooks
+  const line = settings.statusLine as { command?: string } | undefined
+  if (line?.command === TAP_COMMAND) {
+    const previous = tappedCommand(`${file}.terminalvas-backup`)
+    if (previous) settings.statusLine = { ...line, command: previous }
+    else delete settings.statusLine
+    changed = true
+  }
+  if (!changed) return
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(settings, null, 2)}\n`)
+  renameSync(`${file}.tmp`, file)
+}

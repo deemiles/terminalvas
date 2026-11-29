@@ -59,6 +59,7 @@ export function TopBar() {
   const workspaces = useBoard((s) => s.workspaces)
   const activeId = useBoard((s) => s.activeWorkspaceId)
   const updateReady = useUpdate((s) => s.ready)
+  const updateVersion = useUpdate((s) => s.version)
   const mac = window.api.platform === 'darwin'
 
   return (
@@ -73,8 +74,8 @@ export function TopBar() {
       </div>
       <div className="topbar-right">
         {updateReady && (
-          <button className="update-btn" title="A newer build is installed" onClick={() => window.api.update.restart()}>
-            Restart to update
+          <button className="update-btn" title={updateVersion ? `Terminalvas ${updateVersion} is downloaded` : 'A newer build is installed'} onClick={() => window.api.update.restart()}>
+            {updateVersion ? `Restart to update to ${updateVersion}` : 'Restart to update'}
           </button>
         )}
         {mac && <CoffeeButton />}

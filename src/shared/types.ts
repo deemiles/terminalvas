@@ -241,10 +241,46 @@ export type MenuCommand =
   | `new-agent:${PresetId}`
 
 export interface UpdateStatus {
-  /** `npm run app` installed a newer build; restarting the app switches to it. */
+  /** `npm run app` installed a newer build, or a newer release was downloaded; restarting switches to it. */
   ready: boolean
   /** Source checkout the installed app was built from, while it is still there to rebuild from. */
   sourceDir: string | null
+  /** Version of the downloaded release that a restart installs. */
+  version?: string
+}
+
+/** First run: whether to ask before connecting Claude Code, and whether `claude` is installed. */
+export interface OnboardingState {
+  /** The welcome hasn't been answered yet. */
+  needed: boolean
+  /** Terminalvas's hooks are in Claude Code's settings. */
+  connected: boolean
+  /** Where the login shell finds `claude`; null when it doesn't. */
+  claudePath: string | null
+}
+
+export interface GitFile {
+  path: string
+  /** A added, M modified, D deleted, R renamed, U conflicted, ? new (untracked). */
+  code: 'A' | 'M' | 'D' | 'R' | 'U' | '?'
+}
+
+export interface GitStatus {
+  /** Null on a detached HEAD. */
+  branch: string | null
+  upstream: string | null
+  ahead: number
+  behind: number
+  files: GitFile[]
+  /** More files changed than listed. */
+  truncated: boolean
+}
+
+export type GitAction = { kind: 'commit'; message: string } | { kind: 'push' } | { kind: 'pull' }
+
+export interface GitActionResult {
+  ok: boolean
+  output: string
 }
 
 export interface TerminalvasApi {
@@ -270,6 +306,18 @@ export interface TerminalvasApi {
     status(): Promise<UpdateStatus>
     restart(): void
     onStatus(cb: (status: UpdateStatus) => void): () => void
+  }
+  onboarding: {
+    get(): Promise<OnboardingState>
+    /** Adds the hooks (connect) or leaves Claude Code's settings alone (skip); either way the welcome is answered. */
+    answer(connect: boolean): Promise<OnboardingState>
+    /** The menu asked to show the welcome again. */
+    onShow(cb: () => void): () => void
+  }
+  git: {
+    /** Null when the folder isn't in a git repository. */
+    status(dir: string): Promise<GitStatus | null>
+    run(dir: string, action: GitAction): Promise<GitActionResult>
   }
   claude: {
     onEvent(cb: (e: AgentEvent) => void): () => void

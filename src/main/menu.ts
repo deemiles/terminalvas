@@ -7,6 +7,14 @@ const mod = (key: string): string => (process.platform === 'darwin' ? `Cmd+${key
 /** Present only in the installed app. */
 export interface UpdateMenu extends UpdateStatus {
   restart(): void
+  /** Present for an app installed from a release image. */
+  check?(): void
+}
+
+export interface ClaudeMenu {
+  on: boolean
+  toggle(): void
+  welcome(): void
 }
 
 export interface NotchMenu {
@@ -14,7 +22,7 @@ export interface NotchMenu {
   toggle(): void
 }
 
-export function buildMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu, notch?: NotchMenu): Menu {
+export function buildMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu, notch?: NotchMenu, claude?: ClaudeMenu): Menu {
   const item = (label: string, accelerator: string | undefined, cmd: MenuCommand): MenuItemConstructorOptions => ({
     label,
     accelerator,
@@ -22,7 +30,7 @@ export function buildMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu,
   })
 
   const template: MenuItemConstructorOptions[] = [
-    ...(process.platform === 'darwin' ? [appMenu(send, update)] : []),
+    ...(process.platform === 'darwin' ? [appMenu(send, update, claude)] : []),
     {
       label: 'File',
       submenu: [
@@ -75,12 +83,21 @@ export function buildMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu,
   return Menu.buildFromTemplate(template)
 }
 
-function appMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu): MenuItemConstructorOptions {
+function appMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu, claude?: ClaudeMenu): MenuItemConstructorOptions {
   const updates: MenuItemConstructorOptions[] = update
     ? [
         { type: 'separator' },
-        { label: 'Update from Source…', enabled: !!update.sourceDir, click: () => send('update-from-source') },
-        { label: 'Restart to Update', enabled: update.ready, click: update.restart }
+        update.check
+          ? { label: 'Check for Updates…', click: update.check }
+          : { label: 'Update from Source…', enabled: !!update.sourceDir, click: () => send('update-from-source') },
+        { label: update.version ? `Restart to Update to ${update.version}` : 'Restart to Update', enabled: update.ready, click: update.restart }
+      ]
+    : []
+  const integration: MenuItemConstructorOptions[] = claude
+    ? [
+        { type: 'separator' },
+        { label: 'Claude Code Integration', type: 'checkbox', checked: claude.on, click: claude.toggle },
+        { label: 'Welcome…', click: claude.welcome }
       ]
     : []
   return {
@@ -88,6 +105,7 @@ function appMenu(send: (cmd: MenuCommand) => void, update?: UpdateMenu): MenuIte
     submenu: [
       { role: 'about' },
       ...updates,
+      ...integration,
       { type: 'separator' },
       { role: 'services' },
       { type: 'separator' },

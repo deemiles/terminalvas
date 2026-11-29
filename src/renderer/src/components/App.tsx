@@ -4,6 +4,7 @@ import { ContextMenu } from './ContextMenu'
 import { HoverCard } from './HoverCard'
 import { TaskComposer } from './TaskComposer'
 import { TopBar } from './TopBar'
+import { Welcome } from './Welcome'
 import { ZoomControls } from './ZoomControls'
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
       <ContextMenu />
       <HoverCard />
       <TaskComposer />
+      <Welcome />
     </div>
   )
 }

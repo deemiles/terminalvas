@@ -7,6 +7,7 @@ import { addToGroup, GROUP_COLORS, pickGroupFolder, snap } from '../commands'
 import { beginDrag } from '../drag'
 import { currentViewport, revealNode } from '../viewport'
 import { NewMenu } from './NewMenu'
+import { GitChip } from './GitChip'
 
 const MIN_SIZE = { w: 240, h: 160 }
 
@@ -136,6 +137,7 @@ export const GroupFrame = memo(function GroupFrame({ group, zoom }: { group: Gro
             </button>
           </span>
         )}
+        {group.cwd && <GitChip dir={group.cwd} />}
         <span className={`group-meta${progress === 'done ✓' ? ' task-done' : ''}`} title={group.task?.text}>
           {progress || (count === 0 ? 'empty' : `${count} node${count > 1 ? 's' : ''}`)}
           {busy > 0 && ` · ${busy} working`}
