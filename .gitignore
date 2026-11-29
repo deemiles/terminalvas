@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+.DS_Store
+*.log
+e2e/.artifacts/
+video/out/
+.env*
+*.p12

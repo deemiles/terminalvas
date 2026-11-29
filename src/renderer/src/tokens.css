@@ -1,0 +1,27 @@
+/* Colors and sizes shared by the board and the notch island. */
+
+:root {
+  --bg: #0b0c0f;
+  --dot: #23262e;
+  --panel: #14161b;
+  --panel-2: #1a1d24;
+  --border: #252830;
+  --border-strong: #343844;
+  --text: #d6dae2;
+  --text-dim: #8b919e;
+  --text-faint: #5c626e;
+  --accent: #7c8cff;
+  --term-bg: #0f1115;
+  --note-bg: #2a2618;
+  --note-text: #efe6c8;
+  --busy: #5ccfe6;
+  --idle: #5c626e;
+  --attention: #f5b44a;
+  --exited: #ef6b73;
+  --done: #8fd18b;
+  --topbar-h: 40px;
+  --header-h: 30px;
+  --radius: 10px;
+  --ui-font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+}

@@ -1,0 +1,28 @@
+# Packages the Terminalvas.app shell. Run through `npm run app` (scripts/install-app.mjs), which
+# signs it and installs it, and which only repackages when the shell itself changed.
+appId: dev.terminalvas.app
+productName: Terminalvas
+directories:
+  output: dist
+  buildResources: build
+# The Electron already in node_modules, instead of downloading it again.
+electronDist: node_modules/electron/dist
+asar: false
+# node-pty ships N-API prebuilds that load in any Electron; rebuilding them would need Xcode.
+npmRebuild: false
+files:
+  - out/**
+  - package.json
+  - "!node_modules/node-addon-api"
+  - "!node_modules/node-pty/{deps,src,scripts,third_party,typings,binding.gyp,README.md}"
+  - "!node_modules/node-pty/prebuilds/{win32,linux}-*"
+  - "!node_modules/node-pty/lib/**/*.{map,test.js}"
+extraMetadata:
+  main: out/main/boot.js
+mac:
+  target: dir
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  darkModeSupport: true
+  # No Developer ID here: the install script signs ad hoc.
+  identity: null

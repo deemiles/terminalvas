@@ -1,0 +1,43 @@
+{
+  "name": "terminalvas",
+  "productName": "Terminalvas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Infinite canvas of real terminals for running coding agents side by side",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true",
+    "e2e": "electron-vite build && node e2e/board.e2e.mjs",
+    "app": "node scripts/install-app.mjs",
+    "share": "node scripts/share-app.mjs"
+  },
+  "dependencies": {
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/xterm": "6.0.0",
+    "electron": "44.9.0",
+    "electron-builder": "26.15.3",
+    "electron-vite": "6.0.0",
+    "playwright": "1.64.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.4",
+    "zustand": "5.0.15"
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true,
+    "electron@44.9.0": true
+  }
+}

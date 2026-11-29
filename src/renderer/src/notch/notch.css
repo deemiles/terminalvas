@@ -1,0 +1,357 @@
+/* The island hangs from the top edge: black like the notch, so it reads as the notch growing. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--ui-font);
+  font-size: 13px;
+  color: #ececec;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.notch {
+  --ink: #000;
+  --spring: cubic-bezier(0.32, 1.25, 0.5, 1);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--w);
+  transform: translateX(-50%);
+  transition: width 0.42s var(--spring);
+}
+
+/* Concave corners where the island meets the screen's top edge, as the notch itself has. */
+.notch-curve {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+}
+
+.notch-curve.left {
+  left: -10px;
+  background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--ink) 10px);
+}
+
+.notch-curve.right {
+  right: -10px;
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--ink) 10px);
+}
+
+.notch-body {
+  overflow: hidden;
+  background: var(--ink);
+  border-radius: 0 0 14px 14px;
+  transition: border-radius 0.3s ease;
+}
+
+.notch-open .notch-body,
+.notch-toast .notch-body {
+  border-radius: 0 0 22px 22px;
+}
+
+.notch-open .notch-body,
+.notch-toast .notch-body {
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.notch-top {
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+}
+
+.notch-ear {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.notch-ear.right {
+  justify-content: flex-end;
+  font-size: 12px;
+}
+
+.notch-ear b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.notch-gap {
+  flex: none;
+}
+
+.notch-coffee {
+  font-size: 12px;
+}
+
+.tone-busy {
+  color: var(--busy);
+}
+
+.tone-attention {
+  color: var(--attention);
+}
+
+.tone-done {
+  color: var(--done);
+}
+
+.tone-faint {
+  color: #8a8f99;
+}
+
+/* Popping open with news, then folding back. */
+.notch-news {
+  padding: 4px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: notch-in 0.35s var(--spring);
+}
+
+.notch-news-text {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.notch-news-title {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notch-news-body {
+  color: #a0a5ae;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notch-panel {
+  padding: 2px 8px 10px;
+  animation: notch-in 0.3s var(--spring);
+}
+
+@keyframes notch-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+}
+
+.notch-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.notch-empty {
+  padding: 14px;
+  text-align: center;
+  color: #8a8f99;
+}
+
+.notch-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.notch-item > .notch-reply {
+  margin: 2px 0 6px;
+}
+
+.notch-row:hover {
+  background: #1c1d21;
+}
+
+.notch-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.notch-row-name,
+.notch-row-prompt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notch-row-name {
+  font-weight: 600;
+}
+
+.notch-row-prompt {
+  color: #8a8f99;
+  font-size: 11.5px;
+}
+
+.notch-row-mood {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* A result not looked at yet: tinted like the window on the board, its label a pill. */
+.notch-item.unread .notch-row {
+  background: color-mix(in srgb, var(--done) 9%, transparent);
+}
+
+.notch-item.unread .notch-row:hover {
+  background: color-mix(in srgb, var(--done) 15%, transparent);
+}
+
+.notch-item.unread .notch-row-mood {
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--done) 18%, transparent);
+}
+
+.notch-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 8px 10px 2px;
+  border-top: 1px solid #1f2025;
+  color: #8a8f99;
+  font-size: 12px;
+}
+
+.notch-limit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notch-limit b {
+  color: #ececec;
+  font-variant-numeric: tabular-nums;
+}
+
+.notch-meter {
+  --fill: var(--accent);
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fill) 25%, #000);
+}
+
+.notch-meter.warning {
+  --fill: var(--attention);
+}
+
+.notch-meter.danger {
+  --fill: var(--exited);
+}
+
+.notch-meter i {
+  display: block;
+  height: 100%;
+  background: var(--fill);
+}
+
+.notch-awake {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 9px;
+  color: #a0a5ae;
+  box-shadow: inset 0 0 0 1px #2a2b31;
+}
+
+.notch-awake.on {
+  color: #e8a86d;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e8a86d 50%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch,
+  .notch-news,
+  .notch-panel {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Answering Claude without leaving the app you are in. */
+.notch-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.notch-actions button {
+  padding: 4px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #d6d8dd;
+  background: #1c1d21;
+}
+
+.notch-actions button:hover {
+  filter: brightness(1.3);
+}
+
+.notch-actions .notch-allow {
+  color: #0d1a0c;
+  background: var(--done);
+}
+
+.notch-actions .notch-deny {
+  color: var(--exited);
+  background: color-mix(in srgb, var(--exited) 16%, #000);
+}
+
+.notch-reply {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid #2a2b31;
+  background: #141518;
+  color: #ececec;
+  font: inherit;
+  outline: none;
+}
+
+.notch-reply:focus {
+  border-color: var(--accent);
+}
+
+.notch-reply::placeholder {
+  color: #6b7079;
+}

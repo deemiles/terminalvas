@@ -1,0 +1,421 @@
+/* ---------- Claude mascot ---------- */
+
+/* Stands on the node's top edge. Sprite transforms are in grid units: 1px = one sprite pixel. */
+.mascot {
+  position: absolute;
+  left: 14px;
+  bottom: calc(100% - 1px);
+  width: 48px;
+  height: 30px;
+}
+
+.mascot svg {
+  display: block;
+  overflow: visible;
+  fill: currentColor;
+}
+
+.mascot svg g,
+.mascot svg rect {
+  transform-box: fill-box;
+}
+
+/* The eyes are holes in the body, like the glyphs Claude Code draws it with. */
+.mascot-eyes {
+  fill: var(--bg);
+}
+
+.mascot-working {
+  animation: mascot-shuffle 2.8s ease-in-out infinite alternate;
+}
+
+.mascot-working .mascot-legs-a,
+.mascot-working .mascot-legs-b {
+  animation: mascot-lift 0.36s steps(1) infinite;
+}
+
+.mascot-working .mascot-legs-b {
+  animation-delay: -0.18s;
+}
+
+.mascot-working .mascot-arm-l,
+.mascot-working .mascot-arm-r {
+  animation: mascot-lift 0.3s steps(1) infinite;
+}
+
+.mascot-working .mascot-arm-r {
+  animation-delay: -0.15s;
+}
+
+.mascot-working .mascot-eyes {
+  animation: mascot-glance 2.4s steps(1) infinite;
+}
+
+.mascot-spark {
+  position: absolute;
+  left: 50px;
+  top: -4px;
+  font-size: 14px;
+  line-height: 1;
+  animation: mascot-spin 1.6s linear infinite;
+}
+
+.mascot-waiting .mascot-sprite {
+  animation: mascot-hop 0.7s ease-out infinite;
+}
+
+.mascot-waiting .mascot-arm-l,
+.mascot-waiting .mascot-arm-r {
+  transform: translateY(-3px);
+}
+
+.mascot-waiting .mascot-arm-r {
+  animation: mascot-wave 0.35s steps(1) infinite;
+}
+
+.mascot-bang {
+  position: absolute;
+  left: 51px;
+  top: -8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--attention);
+  color: #1a1205;
+  font: 800 11px/15px var(--ui-font);
+  text-align: center;
+  animation: mascot-pulse 0.8s ease-in-out infinite;
+}
+
+/* Breathing: the body sinks onto its legs and back. */
+.mascot-sleeping .mascot-body {
+  animation: mascot-sink 3.2s steps(1) infinite;
+}
+
+.mascot-zzz {
+  position: absolute;
+  left: 46px;
+  top: 0;
+  pointer-events: none;
+}
+
+.mascot-zzz i {
+  position: absolute;
+  font: italic 700 11px/1 var(--ui-font);
+  color: var(--text-dim);
+  opacity: 0;
+  animation: mascot-z 3s ease-out infinite;
+}
+
+.mascot-zzz i:nth-child(2) {
+  animation-delay: -1s;
+}
+
+.mascot-zzz i:nth-child(3) {
+  animation-delay: -2s;
+}
+
+.mascot-away {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.55;
+}
+
+/* Finished, result not looked at: happy eyes, a check mark, a little hop now and then. */
+.mascot-done .mascot-sprite {
+  animation: mascot-nudge 3.2s ease-out infinite;
+}
+
+/* Just finished a long task: proper hops and confetti. */
+.mascot-celebrate .mascot-sprite {
+  animation: mascot-hop 0.55s ease-out 3;
+}
+
+@keyframes mascot-nudge {
+  0%,
+  16%,
+  100% {
+    transform: none;
+  }
+  6% {
+    transform: translateY(-2px);
+  }
+}
+
+.mascot-check {
+  position: absolute;
+  left: 51px;
+  top: -8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--done);
+  color: #0f1a0e;
+  font: 800 10px/15px var(--ui-font);
+  text-align: center;
+}
+
+.mascot-done .mascot-arm-l,
+.mascot-done .mascot-arm-r {
+  transform: translateY(-3px);
+}
+
+.mascot-confetti {
+  position: absolute;
+  left: 24px;
+  top: 4px;
+  pointer-events: none;
+}
+
+.mascot-confetti i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  opacity: 0;
+  animation: mascot-confetti 1.3s cubic-bezier(0.2, 0.7, 0.4, 1) 2;
+  animation-delay: calc(var(--i) * 0.05s);
+}
+
+@keyframes mascot-confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc((var(--i) - 2.5) * 11px), calc(-26px + var(--i) * 3px)) rotate(200deg);
+  }
+}
+
+/* Long asleep: sunk down on its legs, slower breath, bigger z's. */
+.mascot-deep .mascot-body {
+  transform: translateY(1px);
+}
+
+.mascot-deep.mascot-sleeping .mascot-body {
+  animation: mascot-sink-deep 5s steps(1) infinite;
+}
+
+@keyframes mascot-sink-deep {
+  0% {
+    transform: translateY(1px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+.mascot-deep .mascot-zzz i {
+  font-size: 14px;
+  animation-duration: 4.5s;
+}
+
+.mascot-hat rect:nth-child(2) {
+  filter: brightness(0.75);
+}
+
+/* Poked: a startled hop. */
+.mascot-poked .mascot-sprite {
+  animation: mascot-hop 0.45s ease-out 2;
+}
+
+.mascot:not(.mascot-inline) {
+  cursor: pointer;
+}
+
+.mascot-say {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font: 600 12px/1.35 var(--ui-font);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: mascot-say 2.8s ease-out forwards;
+}
+
+.mascot-say::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: var(--text);
+}
+
+@keyframes mascot-say {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.9);
+  }
+  8%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The small one in list rows: same sprite and moods, no walking about or speech marks. */
+.mascot.mascot-inline {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: 24px;
+  height: 15px;
+  animation: none;
+}
+
+.mascot-inline svg {
+  width: 24px;
+  height: 15px;
+}
+
+.mascot-inline > span {
+  display: none;
+}
+
+@keyframes mascot-shuffle {
+  to {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes mascot-lift {
+  0% {
+    transform: translateY(-1px);
+  }
+  50% {
+    transform: none;
+  }
+}
+
+@keyframes mascot-glance {
+  40% {
+    transform: translateX(-1px);
+  }
+  70% {
+    transform: translateX(1px);
+  }
+}
+
+@keyframes mascot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mascot-hop {
+  35% {
+    transform: translateY(-3px);
+  }
+  60% {
+    transform: none;
+  }
+}
+
+@keyframes mascot-wave {
+  0% {
+    transform: translateY(-3px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes mascot-sink {
+  50% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes mascot-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.6);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -14px) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .mascot * {
+    animation: none !important;
+  }
+
+  .mascot-zzz i:first-child {
+    opacity: 0.8;
+  }
+}
+
+@keyframes mascot-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- on the board: the mascot layer ---------- */
+
+/* Above every window, in board coordinates; each actor is placed at its window's top edge. */
+.mascot-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1000000;
+}
+
+.mascot-actor {
+  position: absolute;
+  width: 48px;
+  height: 30px;
+  transform-origin: 50% 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.mascot-actor:active {
+  cursor: grabbing;
+}
+
+.mascot-actor .mascot {
+  position: relative;
+  left: 0;
+  bottom: auto;
+  cursor: inherit;
+}
+
+/* Tests failed: slumped, drooping eyes, a tear. */
+.mascot-sad .mascot-body {
+  transform: translateY(1px);
+}
+
+.mascot-tear {
+  fill: #6fa6ff;
+  animation: mascot-tear 1.2s ease-in infinite;
+}
+
+@keyframes mascot-tear {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
