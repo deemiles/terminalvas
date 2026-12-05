@@ -230,6 +230,7 @@ function createWindow(): void {
   })
 
   win.once('ready-to-show', () => win?.show())
+  win.on('focus', () => releases?.focused())
 
   // Links must never navigate the board away; open them in the default browser instead.
   win.webContents.setWindowOpenHandler(({ url }) => {

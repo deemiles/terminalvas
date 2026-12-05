@@ -12,7 +12,9 @@ import { app, net } from 'electron'
 
 const REPO = 'deemiles/terminalvas'
 const TEAM_ID = '7UXYZ6MY8P'
-const CHECK_EVERY_MS = 6 * 60 * 60_000
+const CHECK_EVERY_MS = 60 * 60_000
+// Coming back to the app checks too, at most this often.
+const FOCUS_CHECK_MS = 10 * 60_000
 // Only an app signed with our Developer ID may replace the installed one.
 const REQUIREMENT = `=anchor apple generic and certificate leaf[subject.OU] = "${TEAM_ID}"`
 
@@ -51,6 +53,7 @@ function run(cmd: string, args: string[]): Promise<string> {
 export class ReleaseUpdater {
   private busy: Promise<ReleaseCheck> | null = null
   private timer: NodeJS.Timeout | undefined
+  private lastCheck = 0
   /** Version waiting in builds/shell, once one is downloaded. */
   staged: string | null = null
 
@@ -74,8 +77,14 @@ export class ReleaseUpdater {
     clearInterval(this.timer)
   }
 
+  /** The app came to the front: a release that came out while it sat in the background shows up now. */
+  focused(): void {
+    if (Date.now() - this.lastCheck > FOCUS_CHECK_MS) void this.check().catch(() => undefined)
+  }
+
   /** Looks for a newer release and downloads it; concurrent calls share one check. */
   check(): Promise<ReleaseCheck> {
+    this.lastCheck = Date.now()
     this.busy ??= this.doCheck()
       .catch((err: Error): ReleaseCheck => ({ kind: 'error', message: err.message }))
       .finally(() => (this.busy = null))
