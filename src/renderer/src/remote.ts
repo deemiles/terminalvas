@@ -30,6 +30,7 @@ function snapshot(): RemoteBoard {
           const rt = terms[n.id]
           return {
             id: n.id,
+            session: n.claudeSession,
             name: terminalName(n, rt),
             preset: n.preset,
             groupId: n.groupId,

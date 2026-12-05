@@ -21,6 +21,7 @@ enum Mood: String, Codable {
 
 struct RemoteTerminal: Codable, Identifiable, Hashable {
     let id: String
+    let session: String?
     let name: String
     let preset: Preset
     let groupId: String?
@@ -157,4 +158,40 @@ struct PairedMac: Codable, Identifiable, Hashable {
     var hosts: [String]
     var port: Int
     var deviceId: String?
+}
+
+struct ChatTool: Codable, Hashable {
+    enum Status: String, Codable { case running, ok, error }
+    let name: String
+    let icon: String
+    let title: String
+    let detail: String?
+    let output: String?
+    let status: Status
+
+    var symbol: String {
+        switch icon {
+        case "doc": return "doc.text"
+        case "pencil": return "pencil"
+        case "terminal": return "terminal"
+        case "search": return "magnifyingglass"
+        case "globe": return "globe"
+        case "agent": return "person.2"
+        case "list": return "checklist"
+        default: return "wrench.and.screwdriver"
+        }
+    }
+}
+
+struct ChatItem: Codable, Identifiable, Hashable {
+    enum Kind: String, Codable { case user, assistant, tool, note }
+    let id: String
+    let kind: Kind
+    let text: String?
+    let tool: ChatTool?
+}
+
+struct ChatOpened: Codable {
+    let session: String?
+    let items: [ChatItem]
 }

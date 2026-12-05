@@ -5,6 +5,8 @@ import type { AgentMood, ClaudeLimits, CrewPlan, GitAction, GitActionResult, Git
 
 export interface RemoteTerminal {
   id: string
+  /** The Claude Code session it runs (or ran): its chat. */
+  session?: string
   name: string
   preset: PresetId
   groupId?: string
@@ -20,6 +22,28 @@ export interface RemoteTerminal {
   prompt?: string
   /** Claude finished a turn here that nobody has looked at yet. */
   unread: boolean
+}
+
+export interface ChatTool {
+  name: string
+  /** doc, pencil, terminal, search, globe, agent, list, tool */
+  icon: string
+  /** One line: "Edited src/app.ts", "npm test". */
+  title: string
+  /** Opened: the command, the change, the plan. */
+  detail?: string
+  output?: string
+  status: 'running' | 'ok' | 'error'
+}
+
+/** One entry in a Claude session as the phone shows it. */
+export interface ChatItem {
+  id: string
+  /** user: what was asked; assistant: what Claude wrote; tool: a tool it used; note: interrupted, a slash command. */
+  kind: 'user' | 'assistant' | 'tool' | 'note'
+  text?: string
+  tool?: ChatTool
+  at?: number
 }
 
 export interface RemoteGroup {
@@ -62,6 +86,9 @@ export interface RemoteCreate {
 /** Every method a phone can call, with its params and result. */
 export interface RemoteMethods {
   'board.get': { p: Record<string, never>; r: RemoteBoard }
+  'chat.open': { p: { id: string }; r: { session: string | null; items: ChatItem[] } }
+  'chat.close': { p: { id: string }; r: null }
+  'chat.send': { p: { id: string; text: string }; r: null }
   'term.open': { p: { id: string }; r: RemoteTermOpen }
   'term.close': { p: { id: string }; r: null }
   'term.input': { p: { id: string; data: string }; r: null }
@@ -85,6 +112,8 @@ export type RemoteMethod = keyof RemoteMethods
 export interface RemoteEvents {
   board: RemoteBoard
   out: { id: string; data: string; end: number }
+  /** New or updated items of an open chat. */
+  chat: { id: string; items: ChatItem[] }
   exit: { id: string; code: number }
   awake: boolean
   limits: ClaudeLimits

@@ -2,38 +2,51 @@ import SwiftTerm
 import SwiftUI
 import UIKit
 
-/// One terminal, live: its output as the Mac shows it, and the keyboard typing into it.
+/// One terminal, shown the way that reads best on a phone: Claude as a chat, a shell as text with a command box,
+/// or the raw terminal exactly as the Mac shows it.
 struct TerminalScreen: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case chat = "Chat", simple = "Simple", terminal = "Terminal"
+        var id: String { rawValue }
+    }
+
     @EnvironmentObject var model: AppModel
     let terminalId: String
-    @State private var replyText = ""
-    @State private var replying = false
+    @State private var mode: Mode?
     @State private var error: String?
 
     private var terminal: RemoteTerminal? { model.board.terminal(terminalId) }
+    private var isClaude: Bool { terminal.map { $0.preset == .claude || $0.session != nil || $0.mood != nil } ?? false }
+    private var modes: [Mode] { isClaude ? Mode.allCases : [.simple, .terminal] }
+    private var current: Mode { mode ?? (isClaude ? .chat : .simple) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let t = terminal, t.waiting, t.live {
-                answerBar(t)
-            }
-            TerminalHost(terminalId: terminalId, error: $error)
-                .background(Color.black)
-            if let error {
-                Text(error).font(.footnote).foregroundStyle(Theme.exited).padding(8)
+        Group {
+            if let t = terminal {
+                switch current {
+                case .chat: ChatView(terminal: t)
+                case .simple: ShellView(terminal: t)
+                case .terminal: rawTerminal(t)
+                }
+            } else {
+                Text("This terminal was closed.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Theme.bg.ignoresSafeArea())
         .navigationTitle(terminal?.name ?? "Terminal")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: Binding(get: { current }, set: { mode = $0 })) {
+                    ForEach(modes) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: isClaude ? 230 : 160)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    if let t = terminal, t.preset == .claude || t.mood != nil {
-                        Button { replying = true } label: { Label("Message Claude…", systemImage: "text.bubble") }
-                        if !t.live {
-                            Button { Task { try? await model.resume(terminalId) } } label: { Label("Resume Claude", systemImage: "play.circle") }
-                        }
+                    if let t = terminal, isClaude, !t.live {
+                        Button { Task { try? await model.resume(terminalId) } } label: { Label("Resume Claude", systemImage: "play.circle") }
                     }
                     Button { model.input(terminalId, "\u{03}") } label: { Label("Ctrl-C", systemImage: "stop.circle") }
                     Button { model.input(terminalId, "\u{1b}") } label: { Label("Esc", systemImage: "escape") }
@@ -45,28 +58,15 @@ struct TerminalScreen: View {
                 }
             }
         }
-        .alert("Message to Claude", isPresented: $replying) {
-            TextField("What next?", text: $replyText)
-            Button("Send") {
-                model.reply(terminalId, replyText)
-                replyText = ""
-            }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
-    private func answerBar(_ t: RemoteTerminal) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(t.ask ?? "Claude needs you").font(.callout.weight(.medium)).foregroundStyle(Theme.attention)
-            HStack {
-                Button("Allow") { model.answer(t.id, allow: true) }.buttonStyle(.borderedProminent).tint(Theme.done)
-                Button("Deny") { model.answer(t.id, allow: false) }.buttonStyle(.bordered).tint(Theme.exited)
-                Spacer()
-            }
+    private func rawTerminal(_ t: RemoteTerminal) -> some View {
+        VStack(spacing: 0) {
+            if t.waiting, t.live { PermissionCard(terminal: t) }
+            TerminalHost(terminalId: terminalId, error: $error).background(Color.black)
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.exited).padding(8) }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.panel)
+        .background(Color.black.ignoresSafeArea())
     }
 }
 

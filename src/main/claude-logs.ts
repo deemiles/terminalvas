@@ -16,7 +16,7 @@ export function rememberTranscript(sessionId: string, path: string): void {
   transcripts.set(sessionId, path)
 }
 
-async function findTranscript(sessionId: string): Promise<string | null> {
+export async function findTranscript(sessionId: string): Promise<string | null> {
   const known = transcripts.get(sessionId)
   if (known) return known
   for (const dir of await readdir(PROJECTS).catch(() => [] as string[])) {

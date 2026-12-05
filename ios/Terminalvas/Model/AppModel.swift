@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
     private var connection: RemoteConnection?
     private var outputSinks: [String: (String) -> Void] = [:]
     private var exitSinks: [String: () -> Void] = [:]
+    private var chatSinks: [String: ([ChatItem]) -> Void] = [:]
     private var reconnectTask: Task<Void, Never>?
     private var active = true
 
@@ -152,6 +153,9 @@ final class AppModel: ObservableObject {
         case "out":
             struct Out: Decodable { let id: String; let data: String }
             if let o = try? decoder.decode(Out.self, from: data) { outputSinks[o.id]?(o.data) }
+        case "chat":
+            struct Chat: Decodable { let id: String; let items: [ChatItem] }
+            if let c = try? decoder.decode(Chat.self, from: data) { chatSinks[c.id]?(c.items) }
         case "exit":
             struct Exit: Decodable { let id: String }
             if let e = try? decoder.decode(Exit.self, from: data) { exitSinks[e.id]?() }
@@ -180,6 +184,22 @@ final class AppModel: ObservableObject {
         outputSinks[id] = nil
         exitSinks[id] = nil
         Task { try? await connection?.fire("term.close", ["id": id]) }
+    }
+
+    /// A Claude session as chat items; `changed` gets new and updated ones until `closeChat`.
+    func openChat(_ id: String, changed: @escaping ([ChatItem]) -> Void) async throws -> ChatOpened {
+        chatSinks[id] = changed
+        return try await conn().call("chat.open", ["id": id])
+    }
+
+    func closeChat(_ id: String) {
+        chatSinks[id] = nil
+        Task { try? await connection?.fire("chat.close", ["id": id]) }
+    }
+
+    /// Sends a message to the Claude in that terminal.
+    func say(_ id: String, _ text: String) {
+        Task { try? await connection?.fire("chat.send", ["id": id, "text": text]) }
     }
 
     func input(_ id: String, _ data: String) {

@@ -17,6 +17,7 @@ import { NotchWindow } from './notch'
 import { ReleaseUpdater } from './release-updates'
 import { gitAction, gitStatus } from './git'
 import { RemoteError, RemoteServer } from './remote/server'
+import { ChatFollower } from './claude-chat'
 import type { RemoteBoard, RemoteMethod, RemoteMethods, RendererAction } from '@shared/remote'
 
 // Resolved before the overrides below: installed builds live with the app's own data (see boot.ts).
@@ -546,7 +547,16 @@ app.whenReady().then(async () => {
     write: (id, data) => ptys.write(id, data),
     board: () => remoteBoard,
     call: (method, params) => remoteCall(method, params) as never,
-    stateChanged: (state) => send('remote:state', state)
+    stateChanged: (state) => send('remote:state', state),
+    chat: async (sessionId, changed) => {
+      const opened = await ChatFollower.open(sessionId, changed)
+      return opened && { items: opened.items, stop: () => opened.follower.stop() }
+    },
+    // A bracketed paste keeps line breaks as part of the message; Enter then sends it.
+    say: (id, text) => {
+      ptys.write(id, `\x1b[200~${text}\x1b[201~`)
+      setTimeout(() => ptys.write(id, '\r'), 120)
+    }
   })
   void remote.start().catch((err) => console.error('Remote access could not start:', err))
   if (builds) {

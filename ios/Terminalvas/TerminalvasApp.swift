@@ -27,6 +27,13 @@ struct TerminalvasApp: App {
                        let url = URL(string: link), let code = PairingCode(url: url) {
                         try? await model.pair(code)
                     }
+                    // Opens one terminal straight away, for screenshots of its screen.
+                    if let open = ProcessInfo.processInfo.environment["TERMINALVAS_OPEN"] {
+                        for _ in 0..<40 where model.board.terminal(open) == nil {
+                            try? await Task.sleep(nanoseconds: 250_000_000)
+                        }
+                        model.navigateTo = open
+                    }
                     // A scripted walk through the app, for screenshots without UI automation.
                     if ProcessInfo.processInfo.environment["TERMINALVAS_DEMO"] == "1" {
                         try? await Task.sleep(nanoseconds: 5_000_000_000)

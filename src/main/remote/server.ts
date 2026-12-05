@@ -7,7 +7,7 @@ import { homedir, hostname, networkInterfaces } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { safeStorage } from 'electron'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { RemoteBoard, RemoteEvents, RemoteMethod, RemoteMethods, RemoteState, RemoteTermOpen } from '@shared/remote'
+import type { ChatItem, RemoteBoard, RemoteEvents, RemoteMethod, RemoteMethods, RemoteState, RemoteTermOpen } from '@shared/remote'
 import { Cipher, exportPrivate, generateKeyPair, importPrivate, macHandshake, PROTOCOL, type KeyPair } from './crypto'
 
 // Phones paired with this Mac reach it here (remote/PROTOCOL.md). The server listens on the local network;
@@ -49,6 +49,10 @@ export interface RemoteHost {
   board(): RemoteBoard | null
   call<M extends RemoteMethod>(method: M, params: RemoteMethods[M]['p']): Promise<RemoteMethods[M]['r']>
   stateChanged(state: RemoteState): void
+  /** A Claude session's chat so far, then its changes until stop(); null without a transcript. */
+  chat(sessionId: string, changed: (items: ChatItem[]) => void): Promise<{ items: ChatItem[]; stop(): void } | null>
+  /** Sends a message to the Claude running in the terminal, as if typed and sent there. */
+  say(id: string, text: string): void
 }
 
 interface Conn {
@@ -60,6 +64,8 @@ interface Conn {
   phoneKey?: string
   /** Terminals whose output it follows. */
   watching: Set<string>
+  /** Open chats: terminal id → its session's follower. */
+  chats: Map<string, { session: string; stop(): void }>
 }
 
 /** Rejects a request with a message the phone shows. */
@@ -163,14 +169,22 @@ export class RemoteServer {
     if (this.http || !this.stored.enabled) return
     this.error = undefined
     const http = createServer((_req, res) => res.writeHead(404).end())
-    const wss = new WebSocketServer({ server: http, path: '/v1', maxPayload: MAX_FRAME })
-    wss.on('connection', (ws) => this.accept(ws))
     try {
       await this.listen(http, this.stored.port)
     } catch {
-      // Taken by something else: any free port; the QR code and Bonjour say which.
-      await this.listen(http, 0)
+      // Taken by something else (another Terminalvas, say): any free port; the QR code and Bonjour say which.
+      try {
+        await this.listen(http, 0)
+      } catch (err) {
+        this.error = `Remote access could not start: ${err instanceof Error ? err.message : err}`
+        return
+      }
     }
+    // Only once listening: attached earlier, ws re-emits the listen error on itself, where nobody catches it.
+    const wss = new WebSocketServer({ server: http, path: '/v1', maxPayload: MAX_FRAME })
+    wss.on('connection', (ws) => this.accept(ws))
+    wss.on('error', (err) => console.warn('remote:', err.message))
+    http.on('error', (err) => console.warn('remote:', err.message))
     this.http = http
     this.wss = wss
     this.advertise()
@@ -213,6 +227,10 @@ export class RemoteServer {
   /** Opens a five-minute window in which a phone that scans the QR code can pair. */
   async startPairing(): Promise<void> {
     if (!this.stored.enabled) await this.setEnabled(true)
+    if (!this.http) {
+      this.changed()
+      return
+    }
     const token = randomBytes(16)
     const port = (this.http!.address() as AddressInfo).port
     const payload = { v: 1, id: this.stored.macId, n: this.name, k: this.keys.publicRaw.toString('base64'), t: token.toString('base64'), h: lanAddresses(), p: port }
@@ -237,7 +255,7 @@ export class RemoteServer {
   // ---------- connections ----------
 
   private accept(ws: WebSocket): void {
-    const conn: Conn = { ws, watching: new Set() }
+    const conn: Conn = { ws, watching: new Set(), chats: new Map() }
     this.conns.add(conn)
     const timer = setTimeout(() => {
       if (!conn.device) ws.close(4001, 'Handshake timeout')
@@ -252,6 +270,8 @@ export class RemoteServer {
     })
     ws.on('close', () => {
       clearTimeout(timer)
+      for (const c of conn.chats.values()) c.stop()
+      conn.chats.clear()
       this.conns.delete(conn)
       if (conn.device) this.changed()
     })
@@ -348,6 +368,28 @@ export class RemoteServer {
       case 'term.close':
         conn.watching.delete(str('id'))
         return null
+      case 'chat.open': {
+        const id = str('id')
+        conn.chats.get(id)?.stop()
+        conn.chats.delete(id)
+        const session = this.host.board()?.workspaces.flatMap((w) => w.terminals).find((t) => t.id === id)?.session
+        if (!session) return { session: null, items: [] }
+        const chat = await this.host.chat(session, (items) => this.seal(conn, { ev: 'chat', d: { id, items } }))
+        if (!chat) return { session, items: [] }
+        conn.chats.set(id, { session, stop: chat.stop })
+        return { session, items: chat.items }
+      }
+      case 'chat.close': {
+        const id = str('id')
+        conn.chats.get(id)?.stop()
+        conn.chats.delete(id)
+        return null
+      }
+      case 'chat.send': {
+        const text = str('text').trim()
+        if (text) this.host.say(str('id'), text)
+        return null
+      }
       case 'term.input':
         this.host.write(str('id'), str('data'))
         return null
