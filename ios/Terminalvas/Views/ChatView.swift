@@ -143,7 +143,10 @@ final class ChatFeed: ObservableObject {
             items = opened.items
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            // A Mac on Terminalvas older than 0.3.1 has no chat.
+            self.error = error.localizedDescription.contains("Unknown method")
+                ? "The chat needs a newer Terminalvas on the Mac. Update it there (Terminalvas → Check for Updates…), or use Simple or Terminal above."
+                : error.localizedDescription
         }
     }
 
