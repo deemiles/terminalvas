@@ -1,0 +1,68 @@
+# The iPhone app that controls Terminalvas on a Mac. Generate the Xcode project with `xcodegen` in this folder.
+name: TerminalvasRemote
+options:
+  bundleIdPrefix: dev.terminalvas
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 7UXYZ6MY8P
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.18.0
+targets:
+  Terminalvas:
+    type: application
+    platform: iOS
+    sources:
+      - path: Terminalvas
+    dependencies:
+      - package: SwiftTerm
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.terminalvas.remote
+        PRODUCT_NAME: Terminalvas
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: YES
+    info:
+      path: Terminalvas/Info.plist
+      properties:
+        CFBundleDisplayName: Terminalvas
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Scan the pairing code Terminalvas shows on your Mac.
+        NSLocalNetworkUsageDescription: Terminalvas connects to your Mac on this network to show and control its terminals.
+        NSBonjourServices: [_terminalvas._tcp]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.terminalvas.pair
+            CFBundleURLSchemes: [terminalvas]
+  TerminalvasUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Terminalvas
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.terminalvas.remote.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Terminalvas:
+    build:
+      targets:
+        Terminalvas: all
+    test:
+      targets:
+        - TerminalvasUITests
