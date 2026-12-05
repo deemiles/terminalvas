@@ -124,6 +124,14 @@ export class PtyManager {
     return { replay: s.replay, replayEnd: s.end, exitCode: s.exitCode }
   }
 
+  /** Output so far and size of a running or finished session, without spawning one; for remote viewers. */
+  peek(id: string): { replay: string; end: number; cols: number; rows: number; exited: boolean } | null {
+    const s = this.sessions.get(id)
+    if (!s) return null
+    this.flush(id, s)
+    return { replay: s.replay, end: s.end, cols: s.proc.cols, rows: s.proc.rows, exited: s.exitCode !== null }
+  }
+
   restart(opts: PtyAttachOptions): PtyAttachResult {
     this.kill(opts.id)
     return this.attach(opts)

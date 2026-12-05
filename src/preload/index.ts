@@ -10,6 +10,7 @@ import type {
   TerminalvasApi,
   UpdateStatus
 } from '@shared/types'
+import type { RemoteState, RendererAction } from '@shared/remote'
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_e: IpcRendererEvent, payload: T): void => cb(payload)
@@ -39,6 +40,17 @@ const api: TerminalvasApi = {
     status: () => ipcRenderer.invoke('update:status'),
     restart: () => ipcRenderer.send('update:restart'),
     onStatus: (cb) => subscribe<UpdateStatus>('update:status', cb)
+  },
+  remote: {
+    state: () => ipcRenderer.invoke('remote:state'),
+    enable: (on) => ipcRenderer.invoke('remote:enable', on),
+    pair: () => ipcRenderer.invoke('remote:pair'),
+    cancelPair: () => ipcRenderer.send('remote:cancel-pair'),
+    forget: (deviceId) => ipcRenderer.send('remote:forget', deviceId),
+    onState: (cb) => subscribe<RemoteState>('remote:state', cb),
+    publishBoard: (board) => ipcRenderer.send('remote:board', board),
+    onDo: (cb) => subscribe<{ id: number; action: RendererAction }>('remote:do', cb),
+    done: (id, result, error) => ipcRenderer.send('remote:done', id, result, error)
   },
   onboarding: {
     get: () => ipcRenderer.invoke('onboarding:get'),

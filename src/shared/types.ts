@@ -1,3 +1,5 @@
+import type { RemoteBoard, RemoteState, RendererAction } from './remote'
+
 export type PresetId = 'shell' | 'claude' | 'codex' | 'gemini'
 
 export interface Rect {
@@ -306,6 +308,21 @@ export interface TerminalvasApi {
     status(): Promise<UpdateStatus>
     restart(): void
     onStatus(cb: (status: UpdateStatus) => void): () => void
+  }
+  /** Remote access from paired phones. */
+  remote: {
+    state(): Promise<RemoteState | null>
+    enable(on: boolean): Promise<RemoteState | null>
+    /** Shows a QR code a phone can pair with, for five minutes. */
+    pair(): Promise<RemoteState | null>
+    cancelPair(): void
+    forget(deviceId: string): void
+    onState(cb: (s: RemoteState) => void): () => void
+    /** Board window: what phones see. */
+    publishBoard(board: RemoteBoard): void
+    /** Board window: a board change a phone asked for; answer with done(). */
+    onDo(cb: (req: { id: number; action: RendererAction }) => void): () => void
+    done(id: number, result: unknown, error?: string): void
   }
   onboarding: {
     get(): Promise<OnboardingState>

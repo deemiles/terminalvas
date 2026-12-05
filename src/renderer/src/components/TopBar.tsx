@@ -9,6 +9,7 @@ import { NewMenu } from './NewMenu'
 import { TerminalsIsland } from './TerminalsIsland'
 import { LimitsMeter } from './LimitsMeter'
 import { CoffeeButton } from './CoffeeButton'
+import { RemoteButton } from './RemoteButton'
 
 function WorkspaceTab({ id, name, active, closable }: { id: string; name: string; active: boolean; closable: boolean }) {
   const [editing, setEditing] = useState(false)
@@ -78,6 +79,7 @@ export function TopBar() {
             {updateVersion ? `Restart to update to ${updateVersion}` : 'Restart to update'}
           </button>
         )}
+        <RemoteButton />
         {mac && <CoffeeButton />}
         <LimitsMeter />
         <NewMenu

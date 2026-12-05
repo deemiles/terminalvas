@@ -1,4 +1,4 @@
-import type { CrewLaunch, CrewMember, Group, Rect, TerminalNode } from '@shared/types'
+import type { CrewLaunch, CrewMember, CrewPlan, Group, Rect, TerminalNode } from '@shared/types'
 import { finalReport } from '@shared/crew'
 import { newId } from './ids'
 import { activeWorkspace, GROUP_PAD, useBoard } from './store'
@@ -62,15 +62,27 @@ function freeSpot(r: Rect): Rect {
   return spot
 }
 
-/** Puts the planned agents on the board as a group and starts the ones that wait for nobody. */
-export async function startTask(): Promise<void> {
-  const { plan, text, cwd, at, taskId, dropped } = useComposer.getState()
+export interface TaskStart {
+  plan?: CrewPlan
+  text: string
+  cwd?: string
+  at?: { x: number; y: number }
+  taskId?: string
+  dropped: string[]
+}
+
+/**
+ * Puts the planned agents on the board as a group and starts the ones that wait for nobody; resolves to the
+ * group. The task box's plan by default, or one planned elsewhere (from a phone).
+ */
+export async function startTask(input?: TaskStart): Promise<string | undefined> {
+  const { plan, text, cwd, at, taskId, dropped } = input ?? useComposer.getState()
   if (!plan || !taskId || !cwd) return
   const agents = plan.agents
     .filter((a) => !dropped.includes(a.id))
     .map((a) => ({ ...a, after: a.after.filter((id) => !dropped.includes(id)) }))
   if (agents.length === 0) return
-  closeComposer(true)
+  if (!input) closeComposer(true)
   const task = text.trim()
 
   // Left to right in the order they run: an agent's column is one past the last agent it waits for.
@@ -108,6 +120,7 @@ export async function startTask(): Promise<void> {
   })
   useBoard.getState().focusNode(ids[0])
   revealNode(activeWorkspace().groups.find((g) => g.id === group.id) ?? group)
+  return group.id
 }
 
 /** Starts an agent's Claude with its role, model and first message, the reports it waited for included. */

@@ -16,6 +16,8 @@ import { buildMenu } from './menu'
 import { NotchWindow } from './notch'
 import { ReleaseUpdater } from './release-updates'
 import { gitAction, gitStatus } from './git'
+import { RemoteError, RemoteServer } from './remote/server'
+import type { RemoteBoard, RemoteMethod, RemoteMethods, RendererAction } from '@shared/remote'
 
 // Resolved before the overrides below: installed builds live with the app's own data (see boot.ts).
 const buildsDir = join(app.getPath('userData'), 'builds')
@@ -45,14 +47,26 @@ const hooks = new HookServer({
   },
   statusLine: (input) => {
     const next = limits.take(input)
-    if (next) everywhere('claude:limits', next)
+    if (next) {
+      everywhere('claude:limits', next)
+      remote?.limitsChanged(next)
+    }
   }
 })
 
+// Phones paired for remote access; created once the app is ready (it keeps its key in the keychain).
+let remote: RemoteServer | null = null
+
 const ptys = new PtyManager(
   {
-    data: (e) => send('pty:data', e),
-    exit: (e) => send('pty:exit', e)
+    data: (e) => {
+      send('pty:data', e)
+      remote?.ptyData(e.id, e.data, e.end)
+    },
+    exit: (e) => {
+      send('pty:exit', e)
+      remote?.ptyExit(e.id, e.exitCode)
+    }
   },
   { envFor: (id) => hooks.envFor(id), historyDir: join(app.getPath('userData'), 'history') }
 )
@@ -69,19 +83,24 @@ function setAwake(on: boolean): boolean {
     const gone = (): void => {
       if (caffeinate !== proc) return
       caffeinate = null
-      everywhere('awake', false)
+      awakeChanged(false)
     }
     proc.on('exit', gone)
     proc.on('error', gone)
     caffeinate = proc
-    everywhere('awake', true)
+    awakeChanged(true)
   } else if (!on && caffeinate) {
     const proc = caffeinate
     caffeinate = null
     proc.kill()
-    everywhere('awake', false)
+    awakeChanged(false)
   }
   return !!caffeinate
+}
+
+function awakeChanged(on: boolean): void {
+  everywhere('awake', on)
+  remote?.awakeChanged(on)
 }
 
 // Held until closed: a notification that gets garbage-collected stops answering clicks.
@@ -364,10 +383,7 @@ ipcMain.on('notch:pick', (_e, nodeId: string) => bringForward(nodeId))
 ipcMain.on('notch:interactive', (_e, on: boolean) => notch.setInteractive(on))
 ipcMain.on('notch:typing', (_e, on: boolean) => notch.setTyping(on))
 // Keys for Claude's prompt in that terminal: Enter takes the permission dialog's default (Yes), Esc says no.
-ipcMain.on('notch:answer', (_e, nodeId: string, answer: NotchAnswer) => {
-  const keys = answer.kind === 'allow' ? '\r' : answer.kind === 'deny' ? '\x1b' : `${answer.text.replace(/[\r\n]+/g, ' ')}\r`
-  ptys.write(nodeId, keys)
-})
+ipcMain.on('notch:answer', (_e, nodeId: string, answer: NotchAnswer) => answerClaude(nodeId, answer))
 ipcMain.on('app:badge', (_e, count: number) => app.setBadgeCount(Math.max(0, count)))
 ipcMain.on('pty:write', (_e, id: string, data: string) => ptys.write(id, data))
 ipcMain.on('pty:resize', (_e, id: string, cols: number, rows: number) => ptys.resize(id, cols, rows))
@@ -406,6 +422,98 @@ ipcMain.on('shell:open-external', (_e, url: string) => {
   if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
 })
 ipcMain.handle('update:status', () => updateStatus())
+
+// ---------- remote access ----------
+
+/** Keys for Claude's prompt in that terminal: Enter takes the permission dialog's default (Yes), Esc says no. */
+function answerClaude(nodeId: string, answer: NotchAnswer): void {
+  const keys = answer.kind === 'allow' ? '\r' : answer.kind === 'deny' ? '\x1b' : `${answer.text.replace(/[\r\n]+/g, ' ')}\r`
+  ptys.write(nodeId, keys)
+}
+
+let remoteBoard: RemoteBoard | null = null
+const rendererCalls = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void; timer: NodeJS.Timeout }>()
+let nextRendererCall = 1
+
+/** Runs a board change in the board window, where the board lives, as if it was clicked there. */
+function inRenderer<T>(action: RendererAction): Promise<T> {
+  if (!win || win.isDestroyed()) return Promise.reject(new RemoteError('The Terminalvas window is closed'))
+  const id = nextRendererCall++
+  return new Promise<T>((ok, fail) => {
+    const timer = setTimeout(() => {
+      rendererCalls.delete(id)
+      fail(new RemoteError('The Mac took too long to answer'))
+    }, 60_000)
+    rendererCalls.set(id, { ok: ok as (v: unknown) => void, fail, timer })
+    send('remote:do', { id, action })
+  })
+}
+
+ipcMain.on('remote:done', (_e, id: number, result: unknown, error?: string) => {
+  const call = rendererCalls.get(id)
+  if (!call) return
+  rendererCalls.delete(id)
+  clearTimeout(call.timer)
+  if (error) call.fail(new RemoteError(error))
+  else call.ok(result)
+})
+
+ipcMain.on('remote:board', (_e, board: RemoteBoard) => {
+  remoteBoard = board
+  remote?.boardChanged(board)
+})
+
+async function remoteCall<M extends RemoteMethod>(method: M, p: RemoteMethods[M]['p']): Promise<unknown> {
+  const params = p as Record<string, unknown>
+  switch (method) {
+    case 'term.create':
+      return inRenderer({ kind: 'create', req: p as RemoteMethods['term.create']['p'] })
+    case 'term.kill':
+      return inRenderer({ kind: 'kill', id: String(params.id) })
+    case 'term.resume':
+      return inRenderer({ kind: 'resume', id: String(params.id) })
+    case 'claude.answer': {
+      const { id, answer } = p as RemoteMethods['claude.answer']['p']
+      if (!answer || !['allow', 'deny', 'reply'].includes(answer.kind)) throw new RemoteError('Bad answer')
+      answerClaude(id, answer)
+      return null
+    }
+    case 'awake.get':
+      return !!caffeinate
+    case 'awake.set':
+      return setAwake(!!params.on)
+    case 'limits.get':
+      return limits.get()
+    case 'git.status':
+      return gitStatus(String(params.dir))
+    case 'git.run':
+      return gitAction(String(params.dir), params.action as GitAction)
+    case 'task.plan': {
+      const taskId = `task_${Math.random().toString(36).slice(2, 10)}`
+      const res = await planTask(taskId, String(params.text), String(params.cwd))
+      if ('error' in res) throw new RemoteError(res.error)
+      return { taskId, plan: res.plan }
+    }
+    case 'task.start': {
+      const t = p as RemoteMethods['task.start']['p']
+      return inRenderer({ kind: 'task', taskId: t.taskId, text: t.text, cwd: t.cwd, plan: t.plan, dropped: t.dropped ?? [] })
+    }
+    default:
+      throw new RemoteError(`Unknown method ${method}`)
+  }
+}
+
+ipcMain.handle('remote:state', () => remote?.state() ?? null)
+ipcMain.handle('remote:enable', async (_e, on: boolean) => {
+  await remote?.setEnabled(on)
+  return remote?.state() ?? null
+})
+ipcMain.handle('remote:pair', async () => {
+  await remote?.startPairing()
+  return remote?.state() ?? null
+})
+ipcMain.on('remote:cancel-pair', () => remote?.cancelPairing())
+ipcMain.on('remote:forget', (_e, deviceId: string) => remote?.forget(deviceId))
 ipcMain.handle('onboarding:get', () => onboardingState())
 ipcMain.handle('onboarding:answer', (_e, connect: boolean) => {
   setClaudeConnected(connect)
@@ -433,6 +541,14 @@ app.whenReady().then(async () => {
   }
   // Terminals get the hook URL when they spawn, so the server has to be up first.
   await hooks.start()
+  remote = new RemoteServer(join(app.getPath('userData'), 'remote.json'), {
+    term: (id) => ptys.peek(id),
+    write: (id, data) => ptys.write(id, data),
+    board: () => remoteBoard,
+    call: (method, params) => remoteCall(method, params) as never,
+    stateChanged: (state) => send('remote:state', state)
+  })
+  void remote.start().catch((err) => console.error('Remote access could not start:', err))
   if (builds) {
     builds.prune()
     updateReady = builds.updateReady()
@@ -469,6 +585,7 @@ app.on('will-quit', (e) => {
     board.flushSync((ids) => ({ cwds: ptys.cwdsSync(ids), claude: ptys.claudeSessionsSync(ids) }))
     ptys.saveHistory()
     setAwake(false)
+    remote?.stop()
     void ptys.killAllAndWait(SHELL_EXIT_WAIT_MS).then(() => {
       shellsStopped = true
       // On the next tick: with no shells to wait for this runs while the first quit is still unwinding,
