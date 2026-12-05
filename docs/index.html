@@ -109,6 +109,16 @@
     .feature.flip .copy { order: 0; }
   }
 
+  /* iPhone section */
+  .phones { display: flex; gap: 28px; justify-content: center; align-items: flex-start; }
+  .phone { width: 260px; flex: none; border-radius: 40px; padding: 10px; background: #050608; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .phone img { border-radius: 31px; width: 100%; height: auto; }
+  .phone.lower { margin-top: 60px; }
+  .iphone-grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: center; }
+  .beta { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); border: 1px solid var(--line); background: var(--panel); padding: 5px 12px; border-radius: 999px; margin-top: 18px; }
+  @media (max-width: 860px) { .iphone-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { .phone { width: 46%; border-radius: 28px; padding: 6px; } .phone img { border-radius: 22px; } .phones { gap: 12px; } .phone.lower { margin-top: 30px; } }
+
   /* grid of small features */
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
@@ -147,6 +157,7 @@
     <a class="brand" href="#"><img src="assets/icon.png" alt="">Terminalvas</a>
     <div class="nav-links">
       <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#iphone">iPhone</a>
       <a class="hide-sm" href="#shortcuts">Shortcuts</a>
       <a class="hide-sm" href="https://github.com/deemiles/terminalvas">GitHub</a>
       <a class="btn btn-primary btn-sm" href="https://github.com/deemiles/terminalvas/releases/latest/download/Terminalvas-arm64.dmg">Download</a>
@@ -156,9 +167,9 @@
 
 <header class="hero">
   <div class="wrap">
-    <div class="eyebrow"><span class="dot"></span>Free for macOS · Notarized by Apple</div>
+    <div class="eyebrow"><span class="dot"></span>Free for macOS · Now with an iPhone app</div>
     <h1>One canvas for<br><span class="grad">all your coding agents</span></h1>
-    <p class="lede">Terminalvas is an infinite canvas of real terminals. Run Claude Code, Codex, Gemini CLI or a plain shell side by side — and see who works, who needs you and who's done at a glance.</p>
+    <p class="lede">Terminalvas is an infinite canvas of real terminals. Run Claude Code, Codex, Gemini CLI or a plain shell side by side — and see who works, who needs you and who's done at a glance. On your Mac, or from your iPhone.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/deemiles/terminalvas/releases/latest/download/Terminalvas-arm64.dmg">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
@@ -243,6 +254,30 @@
   </div>
 </section>
 
+<section id="iphone">
+  <div class="wrap">
+    <div class="iphone-grid">
+      <div class="copy">
+        <span class="tag" style="color:var(--accent-2)">iPhone</span>
+        <h2 style="margin-top:10px">Your agents, in your pocket</h2>
+        <p style="color:var(--muted);font-size:18px">Step away from the desk while the agents keep working. Pair your iPhone once with a QR code and control every terminal while your Mac is awake.</p>
+        <ul class="checks">
+          <li>Claude as a chat: what you asked, what it said, every edit and command as one tappable line</li>
+          <li>Allow or Deny Claude's questions with one tap, or send it the next message</li>
+          <li>Shells in readable text, with a command box and the keys a phone lacks</li>
+          <li>Open new terminals in any folder, start tasks, commit and push</li>
+          <li>Paired phones only, end-to-end encrypted. Works on the same network as your Mac</li>
+        </ul>
+        <div class="beta"><span class="dot" style="background:var(--accent);box-shadow:0 0 10px var(--accent)"></span>In beta on TestFlight · App Store soon</div>
+      </div>
+      <div class="phones">
+        <div class="phone"><img src="assets/phone-chat.jpg" alt="Claude session as a chat on iPhone: messages, edits and test runs"></div>
+        <div class="phone lower"><img src="assets/phone-shell.jpg" alt="A shell on iPhone as readable text with a command box"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section style="padding-top:20px">
   <div class="wrap">
     <div class="section-head">
@@ -255,6 +290,9 @@
       <div class="card"><div class="ico">⇣</div><h4>Drop files in</h4><p>Drag files from Finder onto a terminal and their escaped paths are typed in. Double-click a path to open it.</p></div>
       <div class="card"><div class="ico">☕</div><h4>Keep the Mac awake</h4><p>One click runs <code>caffeinate</code> while long agent runs are going. It stops with the app.</p></div>
       <div class="card"><div class="ico">◎</div><h4>All terminals</h4><p>Every terminal on every workspace with its status in one list. Click one to fly to it.</p></div>
+      <div class="card"><div class="ico">⎇</div><h4>Git on every group</h4><p>A group's header shows its branch, changed files and what's not pushed. Commit, push and pull right there.</p></div>
+      <div class="card"><div class="ico">↓</div><h4>Updates itself</h4><p>New versions download in the background, signature checked. One click to restart into them.</p></div>
+      <div class="card"><div class="ico">✓</div><h4>Asks first</h4><p>Terminalvas connects to Claude Code only after you say so, and you can disconnect any time.</p></div>
     </div>
   </div>
 </section>
@@ -288,7 +326,7 @@
     <div class="install">
       <div class="card">
         <h3>Download</h3>
-        <p style="color:var(--muted);margin:0">Open the disk image and drag Terminalvas into Applications. It's signed and notarized by Apple, so it opens like any other app.</p>
+        <p style="color:var(--muted);margin:0">Open the disk image and drag Terminalvas into Applications. It's signed and notarized by Apple, so it opens like any other app, and it updates itself from then on.</p>
         <p style="color:var(--muted)">For statuses, mascots, limits and tasks you need <a href="https://claude.com/claude-code">Claude Code</a>. Without it, Terminalvas is still a great board of terminals.</p>
         <a class="btn btn-primary" style="margin-top:6px" href="https://github.com/deemiles/terminalvas/releases/latest/download/Terminalvas-arm64.dmg">Download for Mac</a>
       </div>
@@ -313,7 +351,7 @@ npm run dev</pre>
   <div class="wrap">
     <img src="assets/icon.png" alt="Terminalvas icon">
     <h2>One canvas for all your agents</h2>
-    <p class="lede" style="margin-bottom:28px">Free and open source. macOS on Apple Silicon.</p>
+    <p class="lede" style="margin-bottom:28px">Free and open source. macOS on Apple Silicon, with an iPhone app in beta.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/deemiles/terminalvas/releases/latest/download/Terminalvas-arm64.dmg">Download for Mac</a>
       <a class="btn btn-ghost" href="https://github.com/deemiles/terminalvas">Star on GitHub</a>
